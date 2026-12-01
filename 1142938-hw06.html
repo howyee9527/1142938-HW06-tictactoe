@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1142938+HW06 | 星森奇幻井字棋 Tic-Tac-Toe</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --glass-card: rgba(18, 22, 46, 0.58);
+      --glass-cell: rgba(26, 32, 64, 0.52);
+      --glow-gold: #fcd34d;
+      --glow-coral: #fb7185;
+      --glow-aqua: #67e8f9;
+      --glow-mint: #6ee7b7;
+      --glow-lavender: #c4b5fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: #0b0e23;
+      font-family: 'Noto Sans TC', sans-serif;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 0.75rem;
+      position: relative;
+    }
+
+    .font-fantasy {
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+    }
+
+    /* 背景奇幻星夜森林 Canvas */
+    #fantasy-bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 前景魔法粒子特效 Canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    /* 半透明深色毛玻璃主卡片 + 圓角 + 漸層微光描邊 */
+    .fantasy-glass-card {
+      position: relative;
+      z-index: 10;
+      background: var(--glass-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 26px;
+      border: 1px solid rgba(196, 181, 253, 0.28);
+      box-shadow:
+        0 24px 60px -12px rgba(5, 7, 20, 0.75),
+        0 0 28px rgba(103, 232, 249, 0.14),
+        0 0 42px rgba(196, 181, 253, 0.1),
+        inset 0 1px 1px rgba(255, 255, 255, 0.22),
+        inset 0 -1px 1px rgba(110, 231, 183, 0.12);
+    }
+
+    /* 漸層微光外框裝飾 */
+    .fantasy-glass-card::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: 27px;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.45), rgba(196, 181, 253, 0.25), rgba(252, 211, 77, 0.4), rgba(110, 231, 183, 0.35));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* 標題暖金與星光柔和輝光 */
+    .title-fantasy-glow {
+      background: linear-gradient(120deg, #fef08a 0%, #fde68a 35%, #bae6fd 70%, #ddd6fe 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 12px rgba(252, 211, 77, 0.32));
+    }
+
+    /* 記分卡毛玻璃微光 */
+    .score-pill {
+      background: rgba(16, 20, 42, 0.55);
+      backdrop-filter: blur(10px);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .score-pill.active-player {
+      border-color: rgba(252, 211, 77, 0.65);
+      box-shadow: 0 0 18px rgba(252, 211, 77, 0.24), inset 0 0 10px rgba(251, 113, 133, 0.14);
+      transform: translateY(-2px);
+    }
+
+    .score-pill.active-ai {
+      border-color: rgba(103, 232, 249, 0.65);
+      box-shadow: 0 0 18px rgba(103, 232, 249, 0.24), inset 0 0 10px rgba(110, 231, 183, 0.14);
+      transform: translateY(-2px);
+    }
+
+    /* 3x3 毛玻璃棋盤格 */
+    .cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: var(--glass-cell);
+      backdrop-filter: blur(12px);
+      border-radius: 18px;
+      border: 1px solid rgba(196, 181, 253, 0.22);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.15),
+        0 6px 16px -4px rgba(6, 9, 24, 0.5);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 0.25s ease,
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease;
+      overflow: hidden;
+    }
+
+    .cell:hover:not(.occupied):not(.board-locked) {
+      background: rgba(42, 48, 92, 0.65);
+      border-color: rgba(252, 211, 77, 0.65);
+      transform: translateY(-3px) scale(1.03);
+      box-shadow:
+        0 10px 24px -4px rgba(252, 211, 77, 0.25),
+        inset 0 0 14px rgba(251, 113, 133, 0.18);
+    }
+
+    .cell:active:not(.occupied):not(.board-locked) {
+      transform: scale(0.95);
+    }
+
+    .cell.occupied,
+    .cell.board-locked {
+      cursor: default;
+    }
+
+    /* 懸停時星辰雙刃淡淡預覽 */
+    .cell .preview-piece {
+      opacity: 0;
+      transform: scale(0.7) rotate(-12deg);
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+
+    .cell:hover:not(.occupied):not(.board-locked) .preview-piece {
+      opacity: 0.34;
+      transform: scale(0.95) rotate(0deg);
+    }
+
+    /* 水波紋擴散動畫 */
+    .ripple-ring {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: rippleExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes rippleExpand {
+      0% {
+        transform: scale(0.4);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(4.2);
+        opacity: 0;
+      }
+    }
+
+    /* 玩家星辰十字（X）進場綻放旋轉動畫 */
+    @keyframes starCrossBloom {
+      0% {
+        transform: scale(0.2) rotate(-45deg);
+        opacity: 0;
+      }
+      65% {
+        transform: scale(1.14) rotate(6deg);
+        opacity: 1;
+      }
+      85% {
+        transform: scale(0.96) rotate(-2deg);
+      }
+      100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+      }
+    }
+
+    .animate-x-bloom {
+      animation: starCrossBloom 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 電腦新月水晶球（O）彈性浮現與呼吸動畫 */
+    @keyframes moonOrbSpawn {
+      0% {
+        transform: scale(0.25) translateY(8px);
+        opacity: 0;
+      }
+      60% {
+        transform: scale(1.12) translateY(-2px);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes orbGentlePulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(103, 232, 249, 0.55)); }
+      50% { transform: scale(1.04); filter: drop-shadow(0 0 14px rgba(110, 231, 183, 0.75)); }
+    }
+
+    .animate-o-spawn {
+      animation: moonOrbSpawn 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+                 orbGentlePulse 3s ease-in-out 0.5s infinite;
+    }
+
+    /* 勝利格子慶祝浮起與光暈 */
+    .cell.win-cell-o {
+      background: rgba(24, 58, 78, 0.68);
+      border-color: #67e8f9;
+      box-shadow: 0 0 26px rgba(103, 232, 249, 0.45), inset 0 0 16px rgba(110, 231, 183, 0.35);
+      animation: cellCelebrate 1.3s infinite alternate ease-in-out;
+    }
+
+    .cell.win-cell-x {
+      background: rgba(68, 42, 62, 0.68);
+      border-color: #fcd34d;
+      box-shadow: 0 0 26px rgba(252, 211, 77, 0.45), inset 0 0 16px rgba(251, 113, 133, 0.35);
+      animation: cellCelebrate 1.3s infinite alternate ease-in-out;
+    }
+
+    @keyframes cellCelebrate {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-3px) scale(1.045); }
+    }
+
+    /* 勝利發光連線 */
+    #win-line {
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #win-line.active {
+      stroke-dashoffset: 0;
+    }
+
+    /* 電腦思考時魔法陣旋轉與呼吸 */
+    .magic-circle-spin {
+      animation: spinSlow 2.6s linear infinite;
+      transform-origin: center;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .board-thinking-aura {
+      box-shadow: 0 0 28px rgba(103, 232, 249, 0.22), inset 0 0 18px rgba(196, 181, 253, 0.16);
+      border-radius: 22px;
+      transition: box-shadow 0.35s ease;
+    }
+
+    /* 奇幻按鈕 */
+    .btn-fantasy-primary {
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.22), rgba(196, 181, 253, 0.24), rgba(252, 211, 77, 0.22));
+      border: 1px solid rgba(252, 211, 77, 0.42);
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-fantasy-primary:hover {
+      border-color: #fde68a;
+      box-shadow: 0 0 20px rgba(252, 211, 77, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .btn-fantasy-primary:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn-fantasy-secondary {
+      background: rgba(24, 29, 58, 0.65);
+      border: 1px solid rgba(196, 181, 253, 0.25);
+      border-radius: 16px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-fantasy-secondary:hover {
+      background: rgba(38, 46, 86, 0.78);
+      border-color: rgba(103, 232, 249, 0.5);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 奇幻 2D 插畫星夜森林背景層 -->
+  <canvas id="fantasy-bg-canvas"></canvas>
+
+  <!-- 落子星塵與勝利慶祝粒子層 -->
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- 主遊戲毛玻璃卡片 -->
+  <main class="fantasy-glass-card w-full max-w-[420px] p-5 sm:p-6">
+    
+    <!-- 頂部標籤與風鈴水晶音效開關 -->
+    <div class="flex items-center justify-between mb-2.5">
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-fantasy tracking-wider uppercase px-3 py-1 rounded-full bg-indigo-950/60 text-amber-200 border border-amber-300/30 shadow-[0_0_12px_rgba(252,211,77,0.15)]">
+        <svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+        </svg>
+        星森奇幻 • 不敗精靈 AI
+      </span>
+
+      <button id="sound-toggle" type="button" aria-label="切換風鈴水晶音效"
+        class="px-3 py-1.5 rounded-full bg-slate-900/65 hover:bg-slate-800/80 border border-cyan-300/30 text-slate-100 transition flex items-center gap-1.5 text-xs cursor-pointer shadow-sm">
+        <svg id="icon-sound-on" class="w-3.5 h-3.5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="icon-sound-off" class="w-3.5 h-3.5 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <span id="sound-label" class="font-medium">水晶音</span>
+      </button>
+    </div>
+
+    <!-- 主標題（明確包含 1142938+HW06） -->
+    <header class="text-center mb-4">
+      <h1 class="font-fantasy text-2xl sm:text-[28px] font-bold tracking-wide title-fantasy-glow leading-tight">
+        1142938+HW06
+      </h1>
+      <p class="text-xs sm:text-sm text-indigo-200/90 mt-0.5 font-medium tracking-wide">
+        星森奇幻井字棋 • 旅人 (X) 對決 月靈 (O)
+      </p>
+    </header>
+
+    <!-- 戰績記分板 -->
+    <section aria-label="戰績統計" class="grid grid-cols-3 gap-2.5 mb-3.5">
+      <div id="card-player" class="score-pill active-player p-2.5 text-center">
+        <div class="text-[11px] text-amber-300 font-bold tracking-wider flex items-center justify-center gap-1">
+          <span>✦</span> 玩家 (X)
+        </div>
+        <div id="score-player" class="font-fantasy text-xl sm:text-2xl font-bold text-white leading-tight mt-0.5">0</div>
+      </div>
+
+      <div id="card-draw" class="score-pill p-2.5 text-center">
+        <div class="text-[11px] text-purple-300 font-bold tracking-wider flex items-center justify-center gap-1">
+          <span>❖</span> 平手
+        </div>
+        <div id="score-draw" class="font-fantasy text-xl sm:text-2xl font-bold text-white leading-tight mt-0.5">0</div>
+      </div>
+
+      <div id="card-ai" class="score-pill p-2.5 text-center">
+        <div class="text-[11px] text-cyan-300 font-bold tracking-wider flex items-center justify-center gap-1">
+          <span>☾</span> 月靈 AI (O)
+        </div>
+        <div id="score-ai" class="font-fantasy text-xl sm:text-2xl font-bold text-white leading-tight mt-0.5">0</div>
+      </div>
+    </section>
+
+    <!-- 回合狀態提示列 -->
+    <div id="status-banner" class="h-10 mb-4 rounded-2xl bg-slate-950/55 border border-indigo-300/20 flex items-center justify-center px-3 text-xs sm:text-sm font-bold tracking-wide transition-all duration-300">
+      <!-- 由 JS 動態更新 -->
+    </div>
+
+    <!-- 3x3 奇幻棋盤 -->
+    <div id="board-wrapper" class="relative w-full aspect-square max-w-[330px] mx-auto mb-5 p-1.5 transition-all duration-300">
+      <div id="board" class="grid grid-cols-3 gap-2.5 sm:gap-3 w-full h-full">
+        <!-- 9 個毛玻璃棋格由 JS 建立 -->
+      </div>
+
+      <!-- 勝利發光魔法連線 SVG -->
+      <svg id="win-overlay" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 300 300">
+        <defs>
+          <linearGradient id="win-grad-x" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fde047" />
+            <stop offset="50%" stop-color="#fb7185" />
+            <stop offset="100%" stop-color="#fcd34d" />
+          </linearGradient>
+          <linearGradient id="win-grad-o" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#67e8f9" />
+            <stop offset="50%" stop-color="#6ee7b7" />
+            <stop offset="100%" stop-color="#a5f3fc" />
+          </linearGradient>
+        </defs>
+        <line id="win-line" x1="0" y1="0" x2="0" y2="0" stroke="url(#win-grad-o)" stroke-width="8" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <!-- 底部奇幻按鈕列 -->
+    <div class="flex gap-2.5">
+      <button id="restart-btn" type="button"
+        class="btn-fantasy-primary flex-1 py-2.5 px-4 font-bold text-amber-100 text-sm tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+        <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        開啟新局
+      </button>
+
+      <button id="reset-score-btn" type="button"
+        class="btn-fantasy-secondary py-2.5 px-4 font-medium text-indigo-200 hover:text-white text-xs sm:text-sm cursor-pointer">
+        重置戰績
+      </button>
+    </div>
+  </main>
+
+  <footer class="relative z-10 mt-3 text-[11px] text-indigo-200/70 text-center tracking-wide">
+    1142938+HW06 • 奇幻星森毛玻璃版（Alpha-Beta Minimax 後手不敗演算法）
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1142938+HW06 井字棋 (Tic-Tac-Toe) - 輕快奇幻 2D 插畫 & 深色毛玻璃版
+     * 1. 玩家先手 (X: 星辰雙刃/魔法星十字)，電腦後手 (O: 新月星環/精靈水晶球)
+     * 2. 電腦搭載 Alpha-Beta 剪枝 + 深度權重 Minimax，確保完全不敗
+     * 3. 2D 奇幻星夜森林 Canvas 背景 + 落子星塵粒子噴發 + 風鈴水晶合成音效
+     * ============================================================================
+     */
+
+    const PLAYER = 'X';
+    const AI = 'O';
+
+    const WIN_PATTERNS = [
+      { combo: [0, 1, 2], coords: [24, 52, 276, 52] },
+      { combo: [3, 4, 5], coords: [24, 150, 276, 150] },
+      { combo: [6, 7, 8], coords: [24, 248, 276, 248] },
+      { combo: [0, 3, 6], coords: [52, 24, 52, 276] },
+      { combo: [1, 4, 7], coords: [150, 24, 150, 276] },
+      { combo: [2, 5, 8], coords: [248, 24, 248, 276] },
+      { combo: [0, 4, 8], coords: [28, 28, 272, 272] },
+      { combo: [2, 4, 6], coords: [272, 28, 28, 272] }
+    ];
+
+    // 遊戲狀態
+    let boardState = Array(9).fill(null);
+    let isPlayerTurn = true;
+    let isGameOver = false;
+    let scores = { player: 0, draw: 0, ai: 0 };
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // DOM 參照
+    const boardWrapperEl = document.getElementById('board-wrapper');
+    const boardEl = document.getElementById('board');
+    const statusBannerEl = document.getElementById('status-banner');
+    const winLineEl = document.getElementById('win-line');
+    const scorePlayerEl = document.getElementById('score-player');
+    const scoreDrawEl = document.getElementById('score-draw');
+    const scoreAiEl = document.getElementById('score-ai');
+    const cardPlayerEl = document.getElementById('card-player');
+    const cardAiEl = document.getElementById('card-ai');
+    const restartBtn = document.getElementById('restart-btn');
+    const resetScoreBtn = document.getElementById('reset-score-btn');
+    const soundToggleBtn = document.getElementById('sound-toggle');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+    const soundLabel = document.getElementById('sound-label');
+
+    /**
+     * ============================================================================
+     * 1. 奇幻 2D 插畫背景繪製 (HTML5 Canvas: 星雲夜空、新月、層疊遠山、漂浮螢火蟲)
+     * ============================================================================
+     */
+    const bgCanvas = document.getElementById('fantasy-bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    let bgWidth = 0;
+    let bgHeight = 0;
+    let stars = [];
+    let fireflies = [];
+
+    function resizeBgCanvas() {
+      bgWidth = bgCanvas.width = window.innerWidth;
+      bgHeight = bgCanvas.height = window.innerHeight;
+      initFantasyScenery();
+    }
+
+    function initFantasyScenery() {
+      // 產生星點
+      const starCount = Math.floor((bgWidth * bgHeight) / 9000);
+      stars = Array.from({ length: Math.max(45, starCount) }, () => ({
+        x: Math.random() * bgWidth,
+        y: Math.random() * (bgHeight * 0.72),
+        r: Math.random() * 1.8 + 0.5,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.02 + 0.008,
+        color: Math.random() > 0.3 ? '#fef9c3' : '#bae6fd'
+      }));
+
+      // 產生奇幻發光螢火蟲 / 魔法光球
+      const flyCount = Math.min(28, Math.floor(bgWidth / 45) + 12);
+      const colors = ['#fcd34d', '#67e8f9', '#6ee7b7', '#f9a8d4', '#c4b5fd'];
+      fireflies = Array.from({ length: flyCount }, () => ({
+        x: Math.random() * bgWidth,
+        y: Math.random() * bgHeight,
+        r: Math.random() * 2.6 + 1.4,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -Math.random() * 0.35 - 0.1,
+        phase: Math.random() * Math.PI * 2,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+    }
+
+    function drawMountainLayer(baseY, amplitude, freq, phase, color, highlightColor) {
+      bgCtx.save();
+      bgCtx.beginPath();
+      bgCtx.moveTo(0, bgHeight);
+      for (let x = 0; x <= bgWidth + 20; x += 20) {
+        const y = baseY
+          - Math.sin(x * freq + phase) * amplitude
+          - Math.cos(x * freq * 0.55 + phase * 1.3) * (amplitude * 0.5);
+        bgCtx.lineTo(x, y);
+      }
+      bgCtx.lineTo(bgWidth, bgHeight);
+      bgCtx.closePath();
+
+      const grad = bgCtx.createLinearGradient(0, baseY - amplitude * 1.5, 0, bgHeight);
+      grad.addColorStop(0, highlightColor);
+      grad.addColorStop(0.25, color);
+      grad.addColorStop(1, '#070919');
+      bgCtx.fillStyle = grad;
+      bgCtx.fill();
+      bgCtx.restore();
+    }
+
+    function renderFantasyBg(time) {
+      const t = time * 0.001;
+
+      // 夢幻星雲漸層夜空
+      const skyGrad = bgCtx.createRadialGradient(
+        bgWidth * 0.25, bgHeight * 0.18, 20,
+        bgWidth * 0.5, bgHeight * 0.5, Math.max(bgWidth, bgHeight) * 0.9
+      );
+      skyGrad.addColorStop(0, '#1e1b4b');   // 深靛紫星雲
+      skyGrad.addColorStop(0.45, '#131738'); // 奇幻夜藍
+      skyGrad.addColorStop(1, '#080b1c');    // 深邃森林夜色
+      bgCtx.fillStyle = skyGrad;
+      bgCtx.fillRect(0, 0, bgWidth, bgHeight);
+
+      // 柔和極光星雲光暈
+      const auroraGrad = bgCtx.createRadialGradient(
+        bgWidth * 0.78 + Math.sin(t * 0.3) * 30,
+        bgHeight * 0.24 + Math.cos(t * 0.25) * 20,
+        10,
+        bgWidth * 0.78, bgHeight * 0.24, bgWidth * 0.45
+      );
+      auroraGrad.addColorStop(0, 'rgba(103, 232, 249, 0.11)');
+      auroraGrad.addColorStop(0.5, 'rgba(196, 181, 253, 0.06)');
+      auroraGrad.addColorStop(1, 'transparent');
+      bgCtx.fillStyle = auroraGrad;
+      bgCtx.fillRect(0, 0, bgWidth, bgHeight);
+
+      // 繪製閃爍繁星
+      for (const s of stars) {
+        const alpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.5 + s.phase));
+        bgCtx.save();
+        bgCtx.globalAlpha = alpha;
+        bgCtx.fillStyle = s.color;
+        bgCtx.beginPath();
+        bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.restore();
+      }
+
+      // 繪製右上角奇幻發光新月插畫
+      const moonX = bgWidth * 0.84;
+      const moonY = bgHeight * 0.16;
+      const moonR = Math.min(38, Math.max(24, bgWidth * 0.032));
+      bgCtx.save();
+      const moonHalo = bgCtx.createRadialGradient(moonX, moonY, moonR * 0.3, moonX, moonY, moonR * 3.2);
+      moonHalo.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
+      moonHalo.addColorStop(0.5, 'rgba(186, 230, 253, 0.09)');
+      moonHalo.addColorStop(1, 'transparent');
+      bgCtx.fillStyle = moonHalo;
+      bgCtx.beginPath();
+      bgCtx.arc(moonX, moonY, moonR * 3.2, 0, Math.PI * 2);
+      bgCtx.fill();
+
+      // 月牙本體
+      bgCtx.fillStyle = '#fef9c3';
+      bgCtx.shadowColor = 'rgba(253, 224, 71, 0.7)';
+      bgCtx.shadowBlur = 18;
+      bgCtx.beginPath();
+      bgCtx.arc(moonX, moonY, moonR, 0.2 * Math.PI, 1.8 * Math.PI);
+      bgCtx.quadraticCurveTo(moonX - moonR * 0.15, moonY, moonX + moonR * 0.8, moonY + moonR * 0.58);
+      bgCtx.fill();
+      bgCtx.restore();
+
+      // 三層2D奇幻遠山剪影（帶微光山脊線）
+      drawMountainLayer(bgHeight * 0.76, 46, 0.0032, 0.8, '#171c42', 'rgba(196, 181, 253, 0.22)');
+      drawMountainLayer(bgHeight * 0.84, 38, 0.0045, 2.4, '#111536', 'rgba(103, 232, 249, 0.18)');
+      drawMountainLayer(bgHeight * 0.92, 28, 0.006, 4.1, '#0b0e26', 'rgba(110, 231, 183, 0.15)');
+
+      // 漂浮發光螢火蟲 / 魔法光球
+      for (const f of fireflies) {
+        f.x += f.vx + Math.sin(t + f.phase) * 0.22;
+        f.y += f.vy;
+        if (f.y < -20) { f.y = bgHeight + 20; f.x = Math.random() * bgWidth; }
+        if (f.x < -20) f.x = bgWidth + 20;
+        if (f.x > bgWidth + 20) f.x = -20;
+
+        const glowAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.2 + f.phase));
+        bgCtx.save();
+        bgCtx.globalAlpha = glowAlpha;
+        bgCtx.fillStyle = f.color;
+        bgCtx.shadowColor = f.color;
+        bgCtx.shadowBlur = 12;
+        bgCtx.beginPath();
+        bgCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.restore();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. 前景魔法星塵粒子系統 (落子噴發、勝利星塵雨)
+     * ============================================================================
+     */
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [];
+
+    function resizeFxCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+
+    function spawnMagicBurst(x, y, theme = 'player', count = 22) {
+      const palette = theme === 'player'
+        ? ['#fde047', '#fb7185', '#fed7aa', '#ffffff']
+        : ['#67e8f9', '#6ee7b7', '#c4b5fd', '#ffffff'];
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const speed = Math.random() * 3.6 + 1.4;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.6,
+          size: Math.random() * 4.5 + 2.2,
+          alpha: 1,
+          decay: Math.random() * 0.022 + 0.018,
+          rotation: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 0.16,
+          isStar: Math.random() > 0.35,
+          color: palette[Math.floor(Math.random() * palette.length)]
+        });
+      }
+    }
+
+    function spawnVictoryShower(theme = 'ai') {
+      const rect = boardWrapperEl.getBoundingClientRect();
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => {
+          const rx = rect.left + Math.random() * rect.width;
+          const ry = rect.top + Math.random() * rect.height * 0.7;
+          spawnMagicBurst(rx, ry, theme, 18);
+        }, i * 160);
+      }
+    }
+
+    function drawFourPointStar(ctx, x, y, r, rot) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const angle = (i * Math.PI) / 2;
+        ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+        ctx.lineTo(Math.cos(angle + Math.PI / 4) * (r * 0.34), Math.sin(angle + Math.PI / 4) * (r * 0.34));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderFxParticles() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.05; // 輕微重力飄落
+        p.vx *= 0.97;
+        p.rotation += p.vRot;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        fxCtx.save();
+        fxCtx.globalAlpha = p.alpha;
+        fxCtx.fillStyle = p.color;
+        fxCtx.shadowColor = p.color;
+        fxCtx.shadowBlur = 10;
+        if (p.isStar) {
+          drawFourPointStar(fxCtx, p.x, p.y, p.size, p.rotation);
+        } else {
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+        fxCtx.restore();
+      }
+    }
+
+    // 主動畫迴圈
+    function animationLoop(time) {
+      renderFantasyBg(time);
+      renderFxParticles();
+      requestAnimationFrame(animationLoop);
+    }
+
+    window.addEventListener('resize', () => {
+      resizeBgCanvas();
+      resizeFxCanvas();
+    });
+    resizeBgCanvas();
+    resizeFxCanvas();
+    requestAnimationFrame(animationLoop);
+
+    /**
+     * ============================================================================
+     * 3. Web Audio API 奇幻風鈴 / 魔法水晶合成音效
+     * ============================================================================
+     */
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playMagicSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        const playBellNote = (freq, delay, duration, gainVal = 0.13) => {
+          const osc = audioCtx.createOscillator();
+          const overtone = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + delay);
+
+          overtone.type = 'triangle';
+          overtone.frequency.setValueAtTime(freq * 2, now + delay);
+
+          const overGain = audioCtx.createGain();
+          overGain.gain.setValueAtTime(0.22, now + delay);
+
+          gain.gain.setValueAtTime(0.001, now + delay);
+          gain.gain.linearRampToValueAtTime(gainVal, now + delay + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + delay + duration);
+
+          osc.connect(gain);
+          overtone.connect(overGain);
+          overGain.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now + delay);
+          overtone.start(now + delay);
+          osc.stop(now + delay + duration + 0.02);
+          overtone.stop(now + delay + duration + 0.02);
+        };
+
+        if (type === 'player') {
+          // 暖金星辰風鈴雙音 (C6 -> G6)
+          playBellNote(1046.5, 0, 0.28, 0.12);
+          playBellNote(1567.98, 0.06, 0.35, 0.09);
+        } else if (type === 'ai') {
+          // 水藍月靈水晶雙音 (E6 -> B5)
+          playBellNote(1318.51, 0, 0.3, 0.11);
+          playBellNote(987.77, 0.07, 0.38, 0.1);
+        } else if (type === 'draw') {
+          // 柔和豎琴和弦
+          playBellNote(523.25, 0, 0.45, 0.1);
+          playBellNote(659.25, 0.08, 0.45, 0.1);
+          playBellNote(783.99, 0.16, 0.55, 0.1);
+        } else if (type === 'end') {
+          // 魔法森林風鈴琶音
+          [659.25, 783.99, 987.77, 1318.51].forEach((f, idx) => {
+            playBellNote(f, idx * 0.09, 0.48, 0.11);
+          });
+        } else if (type === 'restart') {
+          playBellNote(880, 0, 0.2, 0.09);
+          playBellNote(1174.66, 0.06, 0.25, 0.09);
+        }
+      } catch (e) {
+        // 忽略自動播放限制
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 4. 輕快奇幻 2D 插畫棋子 SVG（星辰雙刃 X 與 新月水晶球 O）
+     * ============================================================================
+     */
+    function createPlayerStarCrossSVG(isPreview = false) {
+      const uid = isPreview ? 'prev' : Math.random().toString(36).slice(2, 7);
+      return `
+        <svg class="w-[68%] h-[68%] ${isPreview ? 'preview-piece' : 'animate-x-bloom'}" viewBox="0 0 100 100" fill="none">
+          <defs>
+            <linearGradient id="x-grad-${uid}" x1="15" y1="15" x2="85" y2="85" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="50%" stop-color="#fb7185" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+          </defs>
+          <!-- 魔法星輝外暈 -->
+          <circle cx="50" cy="50" r="34" fill="url(#x-grad-${uid})" opacity="${isPreview ? '0.08' : '0.14'}" />
+          <!-- 星辰雙刃主交叉（帶優雅收尖插畫感） -->
+          <path d="M25 25 Q50 46 75 75 M75 25 Q50 46 25 75"
+                stroke="url(#x-grad-${uid})" stroke-width="10.5" stroke-linecap="round"
+                style="${isPreview ? '' : 'filter: drop-shadow(0 0 7px rgba(252, 211, 77, 0.7));'}" />
+          <!-- 手繪高光筆觸 -->
+          <path d="M28 24 L42 38 M72 24 L58 38" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
+          <!-- 中心四角星芒 -->
+          <path d="M50 37 L53 47 L63 50 L53 53 L50 63 L47 53 L37 50 L47 47 Z" fill="#fef9c3" />
+          <!-- 角落小星點綴 -->
+          <circle cx="20" cy="50" r="2.2" fill="#fde047" />
+          <circle cx="80" cy="50" r="2.2" fill="#fda4af" />
+        </svg>
+      `;
+    }
+
+    function createAIMoonOrbSVG() {
+      const uid = Math.random().toString(36).slice(2, 7);
+      return `
+        <svg class="w-[70%] h-[70%] animate-o-spawn" viewBox="0 0 100 100" fill="none">
+          <defs>
+            <linearGradient id="o-ring-${uid}" x1="18" y1="18" x2="82" y2="82" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#a5f3fc" />
+              <stop offset="50%" stop-color="#6ee7b7" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+            <radialGradient id="o-core-${uid}" cx="40%" cy="35%" r="60%">
+              <stop offset="0%" stop-color="#ecfeff" stop-opacity="0.45" />
+              <stop offset="60%" stop-color="#67e8f9" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.04" />
+            </radialGradient>
+          </defs>
+          <!-- 水晶球半透明核心 -->
+          <circle cx="50" cy="50" r="30" fill="url(#o-core-${uid})" />
+          <!-- 外層星軌光環 -->
+          <circle cx="50" cy="50" r="31" stroke="url(#o-ring-${uid})" stroke-width="8.5" stroke-linecap="round" />
+          <!-- 內側新月彎弧插畫 -->
+          <path d="M56 26 A23 23 0 1 0 73 63 A18 18 0 1 1 56 26 Z" fill="#cffafe" opacity="0.85" />
+          <!-- 水晶高光弧線 -->
+          <path d="M31 35 A22 22 0 0 1 46 25" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.9" />
+          <!-- 環繞小星芒 -->
+          <path d="M77 25 L78.8 30.2 L84 32 L78.8 33.8 L77 39 L75.2 33.8 L70 32 L75.2 30.2 Z" fill="#a7f3d0" />
+          <circle cx="24" cy="73" r="2.4" fill="#67e8f9" />
+        </svg>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 5. 遊戲流程控制與動態反饋
+     * ============================================================================
+     */
+    function initBoard() {
+      boardState = Array(9).fill(null);
+      isPlayerTurn = true;
+      isGameOver = false;
+
+      boardWrapperEl.classList.remove('board-thinking-aura');
+      winLineEl.classList.remove('active');
+      winLineEl.setAttribute('x1', '0');
+      winLineEl.setAttribute('y1', '0');
+      winLineEl.setAttribute('x2', '0');
+      winLineEl.setAttribute('y2', '0');
+
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.setAttribute('aria-label', `星森棋格 ${i + 1}`);
+        cell.innerHTML = createPlayerStarCrossSVG(true);
+        cell.addEventListener('click', () => handleCellClick(i));
+        boardEl.appendChild(cell);
+      }
+
+      updateTurnUI('player');
+    }
+
+    function updateTurnUI(state, winnerInfo = null) {
+      cardPlayerEl.classList.remove('active-player');
+      cardAiEl.classList.remove('active-ai');
+      boardWrapperEl.classList.remove('board-thinking-aura');
+
+      if (state === 'player') {
+        cardPlayerEl.classList.add('active-player');
+        statusBannerEl.innerHTML = `
+          <span class="text-amber-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+            輪到旅人落子！請點選星格 (X)
+          </span>
+        `;
+      } else if (state === 'ai-thinking') {
+        cardAiEl.classList.add('active-ai');
+        boardWrapperEl.classList.add('board-thinking-aura');
+        statusBannerEl.innerHTML = `
+          <span class="text-cyan-200 flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-300 magic-circle-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" stroke-dasharray="4 3" />
+              <polygon points="12,5 18,16 6,16" />
+            </svg>
+            月靈正在觀測星象推演 (O)...
+          </span>
+        `;
+      } else if (state === 'gameover') {
+        if (winnerInfo && winnerInfo.winner === AI) {
+          cardAiEl.classList.add('active-ai');
+          statusBannerEl.innerHTML = `
+            <span class="text-cyan-300 font-bold">☾ 月靈 (O) 連成星軌！守護了森林秘境！</span>
+          `;
+        } else if (winnerInfo && winnerInfo.winner === PLAYER) {
+          cardPlayerEl.classList.add('active-player');
+          statusBannerEl.innerHTML = `
+            <span class="text-amber-300 font-bold">✦ 恭喜旅人 (X) 突破星陣獲勝！</span>
+          `;
+        } else {
+          statusBannerEl.innerHTML = `
+            <span class="text-purple-200 font-bold">❖ 星辰與新月達成和諧共鳴（平手）！</span>
+          `;
+        }
+      }
+    }
+
+    function triggerCellEffects(index, mark) {
+      const cell = boardEl.children[index];
+      const rect = cell.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+
+      // 1. 格內水波紋擴散
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple-ring';
+      ripple.style.border = mark === PLAYER
+        ? '2px solid rgba(252, 211, 77, 0.8)'
+        : '2px solid rgba(103, 232, 249, 0.8)';
+      cell.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 700);
+
+      // 2. Canvas 魔法星塵噴發
+      spawnMagicBurst(centerX, centerY, mark === PLAYER ? 'player' : 'ai', 20);
+    }
+
+    function handleCellClick(index) {
+      if (isGameOver || !isPlayerTurn || boardState[index] !== null) return;
+
+      // 玩家落子 X
+      placeMark(index, PLAYER);
+      triggerCellEffects(index, PLAYER);
+      playMagicSound('player');
+
+      const result = checkWinner(boardState);
+      if (result) {
+        finishGame(result);
+        return;
+      }
+
+      // 切換為電腦思考狀態（460ms 優雅延遲）
+      isPlayerTurn = false;
+      lockBoard(true);
+      updateTurnUI('ai-thinking');
+
+      setTimeout(() => {
+        if (isGameOver) return;
+        const bestMove = findBestMove(boardState);
+        if (bestMove !== -1) {
+          placeMark(bestMove, AI);
+          triggerCellEffects(bestMove, AI);
+          playMagicSound('ai');
+        }
+
+        const aiResult = checkWinner(boardState);
+        if (aiResult) {
+          finishGame(aiResult);
+        } else {
+          isPlayerTurn = true;
+          lockBoard(false);
+          updateTurnUI('player');
+        }
+      }, 460);
+    }
+
+    function placeMark(index, mark) {
+      boardState[index] = mark;
+      const cell = boardEl.children[index];
+      cell.classList.add('occupied');
+      cell.innerHTML = mark === PLAYER ? createPlayerStarCrossSVG(false) : createAIMoonOrbSVG();
+    }
+
+    function lockBoard(locked) {
+      Array.from(boardEl.children).forEach(cell => {
+        if (locked) cell.classList.add('board-locked');
+        else cell.classList.remove('board-locked');
+      });
+    }
+
+    function checkWinner(board) {
+      for (const pattern of WIN_PATTERNS) {
+        const [a, b, c] = pattern.combo;
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return { winner: board[a], pattern };
+        }
+      }
+      if (board.every(cell => cell !== null)) {
+        return { winner: 'DRAW' };
+      }
+      return null;
+    }
+
+    function finishGame(result) {
+      isGameOver = true;
+      lockBoard(true);
+
+      if (result.winner === AI) {
+        scores.ai++;
+        scoreAiEl.textContent = scores.ai;
+        highlightWin(result.pattern, AI);
+        spawnVictoryShower('ai');
+        playMagicSound('end');
+      } else if (result.winner === PLAYER) {
+        scores.player++;
+        scorePlayerEl.textContent = scores.player;
+        highlightWin(result.pattern, PLAYER);
+        spawnVictoryShower('player');
+        playMagicSound('end');
+      } else {
+        scores.draw++;
+        scoreDrawEl.textContent = scores.draw;
+        playMagicSound('draw');
+      }
+
+      updateTurnUI('gameover', result);
+    }
+
+    function highlightWin(pattern, winner) {
+      const winClass = winner === AI ? 'win-cell-o' : 'win-cell-x';
+      const gradId = winner === AI ? 'url(#win-grad-o)' : 'url(#win-grad-x)';
+      const glowColor = winner === AI ? 'rgba(103, 232, 249, 0.9)' : 'rgba(252, 211, 77, 0.9)';
+
+      pattern.combo.forEach(idx => {
+        boardEl.children[idx].classList.add(winClass);
+      });
+
+      const [x1, y1, x2, y2] = pattern.coords;
+      winLineEl.setAttribute('x1', x1);
+      winLineEl.setAttribute('y1', y1);
+      winLineEl.setAttribute('x2', x2);
+      winLineEl.setAttribute('y2', y2);
+      winLineEl.setAttribute('stroke', gradId);
+      winLineEl.style.filter = `drop-shadow(0 0 10px ${glowColor})`;
+
+      requestAnimationFrame(() => {
+        winLineEl.classList.add('active');
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 6. 不敗 Minimax 演算法（含 Alpha-Beta 剪枝與深度權重）
+     * ============================================================================
+     */
+    function findBestMove(board) {
+      let bestScore = -Infinity;
+      let bestMove = -1;
+
+      // 開局第一手優化：優先佔據中心或角落，兼顧速度與必不敗策略
+      const filledCount = board.filter(v => v !== null).length;
+      if (filledCount === 1) {
+        return board[4] === null ? 4 : 0;
+      }
+
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === null) {
+          board[i] = AI;
+          const score = minimax(board, 0, false, -Infinity, Infinity);
+          board[i] = null;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = i;
+          }
+        }
+      }
+      return bestMove;
+    }
+
+    function minimax(board, depth, isMaximizing, alpha, beta) {
+      const result = checkWinner(board);
+      if (result !== null) {
+        if (result.winner === AI) return 10 - depth;
+        if (result.winner === PLAYER) return depth - 10;
+        return 0;
+      }
+
+      if (isMaximizing) {
+        let maxEval = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === null) {
+            board[i] = AI;
+            const evaluation = minimax(board, depth + 1, false, alpha, beta);
+            board[i] = null;
+            maxEval = Math.max(maxEval, evaluation);
+            alpha = Math.max(alpha, evaluation);
+            if (beta <= alpha) break;
+          }
+        }
+        return maxEval;
+      } else {
+        let minEval = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === null) {
+            board[i] = PLAYER;
+            const evaluation = minimax(board, depth + 1, true, alpha, beta);
+            board[i] = null;
+            minEval = Math.min(minEval, evaluation);
+            beta = Math.min(beta, evaluation);
+            if (beta <= alpha) break;
+          }
+        }
+        return minEval;
+      }
+    }
+
+    // 綁定控制按鈕
+    restartBtn.addEventListener('click', () => {
+      playMagicSound('restart');
+      initBoard();
+    });
+
+    resetScoreBtn.addEventListener('click', () => {
+      scores = { player: 0, draw: 0, ai: 0 };
+      scorePlayerEl.textContent = '0';
+      scoreDrawEl.textContent = '0';
+      scoreAiEl.textContent = '0';
+      playMagicSound('restart');
+      initBoard();
+    });
+
+    soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        iconSoundOn.classList.remove('hidden');
+        iconSoundOff.classList.add('hidden');
+        soundLabel.textContent = '水晶音';
+        playMagicSound('player');
+      } else {
+        iconSoundOn.classList.add('hidden');
+        iconSoundOff.classList.remove('hidden');
+        soundLabel.textContent = '靜音中';
+      }
+    });
+
+    // 啟動遊戲
+    initBoard();
+  </script>
+</body>
+</html>
